@@ -57,6 +57,9 @@ Each table lists: the KPI, how it is computed, the data source, the granularity 
 | On-device redaction rate | Share of observed-work sessions where redaction ran before upload; count of redactions | Recorder adapter telemetry (counts only) | adapter version | Weekly | Security reviewer | 100% ran; redaction counts informational |
 | Observed-session discard rate | Share of observed-work sessions paused, stopped, or discarded by the employee | Recorder adapter telemetry | team | Monthly | Privacy / compliance | Informational; a sudden rise signals trust or noise problems |
 | Import provenance completeness | Share of imported items carrying source system, file, author, time, and original id | [1] import adapter | source format | Per import | Platform admin | 100% |
+| Runtime envelope completeness | Share of runtime-sourced ingest calls with every [REQ-IN-17](01-requirements.md#req-in-17) envelope field present | [1], [2] | runtime adapter | Daily | Platform admin | 100% |
+| Duplicate delivery lineage | Share of redelivered `source_event_id` values with more than one delivery record linked to one canonical evidence event | [2] | source adapter | Weekly | Platform admin | 100% |
+| Retry mis-counted as evidence | Source-event redeliveries or retry attempts counted as independent evidence, distinct contexts, or corroboration in admission, promotion, or evaluation | [3], [4], [10], [AS-26](01-requirements.md#as-26) tests | — | Continuous | Memory owner | Zero ([REQ-IN-17](01-requirements.md#req-in-17), [REQ-EV-16](01-requirements.md#req-ev-16)) |
 
 ### 3.3 Processing and admission
 
@@ -109,6 +112,8 @@ Each table lists: the KPI, how it is computed, the data source, the granularity 
 | Maintenance conflicts | Conflicting actions on one unit, duplicate applications of one idempotency key, and class-owner versus unit-owner disagreements | Orchestrator, [9] audit | action class | Weekly | Memory owner | Duplicate applications: zero; conflicts informational ([REQ-ME-32](01-requirements.md#req-me-32), [REQ-ME-34](01-requirements.md#req-me-34)) |
 | Legal-hold violations | Records under legal hold changed, merged away, expired, or deleted by maintenance | [9] audit | — | Continuous | Compliance | Zero ([REQ-ME-33](01-requirements.md#req-me-33)) |
 | Broken-reference count | References (links, dependents, selection logs, evaluation records) that no longer resolve after a merge, supersession, or archival | Orchestrator, [5] | action class | Weekly | Memory owner | Zero ([REQ-ME-35](01-requirements.md#req-me-35)) |
+| Reference-first retention share | Eligible source-backed objects retained as governed references / (governed references + unmanaged full copies), excluding justified governed copies | [2], [5] | source class | Monthly | Memory owner | **Proposal:** ≥ 80% of eligible objects ([REQ-ME-36](01-requirements.md#req-me-36)) |
+| Historical reconstruction coverage | Consequential decisions (admission, promotion, consequential delivery) whose referenced source version or governed evidence copy is still reconstructable | [7] receipts, [2], [5], [AS-21](01-requirements.md#as-21) tests | decision type | Monthly | Compliance | **Proposal:** 100% for decisions in scope |
 
 ### 3.5 Delivery (read path)
 
@@ -235,6 +240,7 @@ Net value answers "is the Brain worth what it costs?" per task class ([REQ-NFR-1
 | Security review gate | Components connected to production data or LLM infrastructure without a passed security review | Review records | component | Per release | Security reviewer | Zero ([REQ-SEC-12](01-requirements.md#req-sec-12)) |
 | Dashboard visibility compliance | [AS-09](01-requirements.md#as-09) test outcomes: no out-of-scope counts or content shown | [AS-09](01-requirements.md#as-09) automated tests | role | Per release | Security reviewer | Pass |
 | Observed-work consent compliance | Observed-work sessions recorded without a notice event | Recorder adapter | — | Continuous | Privacy / compliance | Zero ([REQ-IN-13](01-requirements.md#req-in-13)) |
+| Credential exposure incidents | Reusable credentials observed in agent process memory, model prompts or context, tool results, logs, checkpoints, receipts, or exported memory | Broker audit, [9], runtime scanners | component | Continuous | Security reviewer | Zero ([REQ-SEC-20](01-requirements.md#req-sec-20)) |
 
 ### 3.9 Operational health
 

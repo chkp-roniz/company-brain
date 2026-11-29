@@ -46,6 +46,8 @@ Three principles shape every capability:
 
 **Import.** Memory from other systems in portable structured formats (for example structured Markdown memory files) can be imported. Imported items keep their original provenance and enter as candidates through admission; they are never trusted because they arrived in a clean format ([REQ-IN-16](01-requirements.md#req-in-16)).
 
+**Runtime events from an external always-on orchestrator.** Inbox, timers, workers, session scheduling, and outbox delivery may live entirely outside the Brain. What enters capture is a **runtime event envelope**: source identity, source-scoped `source_event_id`, session, run, and attempt identifiers, optional parent run, trigger reason, event and run status, and occurred and received times ([REQ-IN-17](01-requirements.md#req-in-17)). A **source event** is the logical work signal; each **delivery** is one transport into capture; each **run** is one scheduled execution; each **attempt** is one try within a run. Duplicate delivery of the same source event yields one canonical evidence event, with every delivery and attempt still traceable. A retry after a crash is a new attempt linked to the prior run and attempt; similar observations from both attempts do not create a second experience or extra corroboration ([REQ-PR-16](01-requirements.md#req-pr-16), [REQ-SC-02](01-requirements.md#req-sc-02)).
+
 What capture never does: it never creates memory directly. Everything captured is immutable evidence until processing and admission have run ([REQ-IN-06](01-requirements.md#req-in-06)).
 
 ### 3.2 Processing: reflection and extraction
@@ -91,7 +93,9 @@ Memory decides what to keep, in what form, for how long, for whom, and when to s
 
 **Background maintenance** ([REQ-ME-26…35](01-requirements.md#req-me-26)): the Brain checks itself on a schedule, when a measure crosses a threshold, and when something changes (a source, tool, schema, or model). It looks for growth, slow retrieval, duplicates, contradictions, stale or expired units, harmful or ignored units, skill drift, changed dependencies, due reviews, and indexes that disagree with canonical memory. A short owner-approved list of low-risk, reversible actions runs automatically, such as rebuilding a stale index. Everything else becomes a proposal in the owner's queue. Maintenance never silently rewrites or deletes evidence or canonical memory, and every action can be traced and rolled back. Each action is based on a known version of the unit; if someone changed the unit in the meantime, the action is rejected and looked at again, and a retry never applies twice. A legal hold, then retention and deletion rules, then owner decisions all come before maintenance. Each kind of action has an owner. A merged or replaced unit stays as a redirect, so nothing that points to it breaks.
 
-**Separate object classes, linked not merged** ([REQ-ME-03](01-requirements.md#req-me-03)): memories and lessons advise; skills execute; policies constrain and stay human-owned; authoritative references point to systems of record.
+**Reference-first retention** ([REQ-ME-36](01-requirements.md#req-me-36)): when an authoritative external system already holds the data, the Brain keeps a **governed reference** (object id, version or as-of time, retrieval time, digest, authorization context) instead of an unmanaged copy. A **governed copy** is kept only for immutable evidence, reconstruction, audit obligations, sources that cannot reproduce history, or short unavailability of the source. A retained copy does not become truth; live reads may resolve the current authorized value, while receipts and past decisions stay bound to the version or snapshot that was actually used. When history cannot be fetched later, the minimum evidence copy needed for reconstruction is retained.
+
+**Separate object classes, linked not merged** ([REQ-ME-03](01-requirements.md#req-me-03)): memories and lessons advise; skills execute; policies constrain and stay human-owned; authoritative references and governed references point to systems of record without replacing them.
 
 **What every unit carries** ([REQ-ME-04](01-requirements.md#req-me-04)): identity, source and evidence, owner, creation context, confidence, visibility scope, relevance scope, version, freshness and validity, typed relationships (`derived_from`, `supported_by`, `contradicts`, `supersedes`, `relevant_to`, `promoted_from`), usage and outcome history, source class, its retention and retrieval decisions, and its grounding ceiling.
 
@@ -163,6 +167,7 @@ Governance applies to every function ([REQ-GOV-01](01-requirements.md#req-gov-01
 | Output | Who may see and who should receive; policy precedence over local approval; fail closed when permission or policy data is missing |
 | Policy | Human ownership; authenticated changes; deterministic precedence across every interface and execution environment |
 | Integrity | Which records must be attested; managed signing identities; trust roots, rotation, revocation, expiry, and compromise times; trusted time source; algorithm retirement dates; quarantine on failed verification |
+| Credential isolation | Reusable secrets stay in an external broker; the agent receives only short-lived, scoped credentials injected after deterministic authorization; secrets never enter prompts, memory, checkpoints, receipts, or logs ([REQ-SEC-20](01-requirements.md#req-sec-20)) |
 
 Key behaviors:
 
@@ -356,6 +361,14 @@ Scopes: personal → team → product → organization. A unit may begin at any 
 5. The notice has no recorded result, so the instance checks whether it was sent before doing anything. It was not, so it sends it once, using the same idempotency key.
 6. The checkpoint's age at the crash is recorded and compared with the recovery point for this task class.
 
+### 6.17 Duplicate delivery, crash, and one lesson (AS-26)
+
+1. An external runtime delivers the same source event twice into capture, each time with a full runtime event envelope and distinct delivery ids but the same `source_event_id`.
+2. The first run starts, emits tool observations, updates the continuity checkpoint, and crashes before the boundary closes.
+3. The runtime schedules a second attempt linked to the original run; the resumed run emits similar observations.
+4. Capture records one canonical evidence event for the source event, with both deliveries and both attempts linked in lineage. Processing and admission extract at most one candidate lesson from the closed trajectory; promotion and evidence-diversity checks do not count the retry as a second context.
+5. When the resumed run performs an externally visible action, the action journal and idempotency rules prevent a duplicate effect ([REQ-ME-31](01-requirements.md#req-me-31)).
+
 ## 7. Agentic flows
 
 An agentic flow is a place where a model decides something. Flows run on the existing components. No flow writes shared memory directly; the model-driven step writes only evidence, candidates, recommendations, or proposals, and deterministic services commit changes.
@@ -417,6 +430,8 @@ Review behavior: each item in [F] and [G] links to the owner review that decides
 | Harness lifecycle hooks | Proactive retrieval on `SessionStart` and `UserPromptSubmit` equivalents; outcome capture on session end or task completion; continuity checkpoint on session end, handoff, reset, or compaction | The primary read path |
 | MCP server | Exploration: inspect a unit's source, expand to L2, list related units, report an outcome | Illustrative tools: `memory.explore`, `memory.inspect_source`, `memory.expand_evidence`, `memory.report_outcome`, `memory.review_transcript`. Never the only delivery path |
 | Source adapters | Pull or receive evidence from systems of record and work surfaces | The only components that touch external systems; run under scoped identities |
+| External always-on runtime contract | Send normalized runtime event envelopes into capture; receive governed context, continuity state, and admission proposals through output adapters | Inbox, timers, workers, session scheduling, and outbox stay in the runtime; the Brain does not implement them ([03-architecture.md](03-architecture.md#122-external-always-on-runtime-integration)) |
+| Credential broker or proxy | Authorize and inject short-lived credentials for agent tool calls | Sits outside the model context; records authorization decisions without secrets ([REQ-SEC-20](01-requirements.md#req-sec-20)) |
 | Code-graph adapter | Ingest code graphs beside the code | Records repository, commit, and builder version; invalidates derived units when the code changes |
 | Work-observation recorder | Observe real work on the workstation and emit evidence | On-device redaction; visible recording with pause, stop, discard; evidence goes only to organization-controlled ingest |
 | Memory import and export | Move memory in and out in portable structured formats | Import produces candidates only; export is permission-filtered and stays in organization-controlled destinations |
@@ -455,4 +470,8 @@ These hold at every surface and in every phase. An implementation that breaks on
 - No agentic flow writes shared memory directly.
 - One logical memory with scopes is the target; isolated per-group stores are Phase 1 containment only.
 - The management dashboard shows only what the viewer may see, as identifiers and aggregates, and commits nothing by itself.
+- Runtime ingest carries a full event envelope; duplicate delivery and retries preserve lineage and never count as independent corroboration or extra experience ([REQ-IN-17](01-requirements.md#req-in-17)).
+- Source-backed data defaults to governed references; unmanaged copies and historical binding follow [REQ-ME-36](01-requirements.md#req-me-36).
+- Reusable secrets stay in an external broker; the agent process and model context never hold them ([REQ-SEC-20](01-requirements.md#req-sec-20)).
+- Inbox, timers, workers, and outbox stay in the external runtime; the Brain exposes only the integration contract ([03-architecture.md](03-architecture.md#122-external-always-on-runtime-integration)).
 - The security baseline ([01-requirements.md](01-requirements.md) [§7](01-requirements.md#7-security-and-compliance-baseline)) is met in full.

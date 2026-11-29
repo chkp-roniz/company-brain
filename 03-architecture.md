@@ -46,13 +46,14 @@ Seven classes stay distinct. Memory objects are derived from evidence and linked
 
 | Class | What it is | Mutability | Key attributes |
 |---|---|---|---|
-| Evidence event | A source event: message, tool call and result, decision, correction, review, outcome, observation | Immutable | id, time, actor, source system, authorization context, classification, payload reference |
+| Evidence event | A source event: message, tool call and result, decision, correction, review, outcome, observation | Immutable | id, time, actor, source system, authorization context, classification, payload reference or governed reference; when from an external runtime, the full runtime event envelope and links to delivery and attempt records ([§2.5](#25-event-run-and-attempt-lineage)) |
 | Trajectory | Ordered evidence describing one piece of work | Append-only until closed | id, objective, events[], boundaries (completion, failure, correction, decision), outcome |
 | Experience unit | A contextual lesson inferred from one or more trajectories | Versioned | all [REQ-ME-04](01-requirements.md#req-me-04) attributes, usage bounds, lifecycle state, source class, retention and retrieval decisions, grounding ceiling and permitted uses ([§2.2](#22-retention-retrieval-and-grounding)) |
 | Durable knowledge | A claim supported across sufficient evidence and contexts | Versioned | as above, plus the set of supporting experience units and contexts |
 | Skill | An executable capability | Versioned, own lifecycle | validation status, rollout state, link to the knowledge it was compiled from |
 | Policy | A human-owned, authoritative constraint | Human-edited only | owner, precedence, scope of application, version |
 | Authoritative reference | Pointer to the official source of truth | Reference | system, locator, last verified |
+| Governed reference | Brain-managed pointer to data held externally ([REQ-ME-36](01-requirements.md#req-me-36)) | Versioned reference | source identity, object id, version or as-of time, retrieval time, digest, authorization and visibility context; optional governed copy when reconstruction requires it |
 
 Related derived objects: a **Reconstruction** (interpretation of observed work, linked step by step to evidence); a **Skill Candidate** (a generalized procedure that has not passed the [REQ-ME-12](01-requirements.md#req-me-12) gates); a **code-graph entity or relation** (tagged with repository, commit, and builder version); **decision-lineage records** (Proposal, Decision, Execution, Outcome; [§2.1](#21-decision-lineage)); a **Context Delivery Receipt** (immutable record of one composed delivery; [§2.4](#24-context-delivery-receipt)); an **Authorized Evidence Attestation** (governed evidence object that may substitute for inspectable evidence under policy; [§2.4](#24-context-delivery-receipt)).
 
@@ -235,6 +236,29 @@ Rules:
 - Reconstruction requires the retained encrypted payload. The digest verifies that payload; a digest alone MUST NOT be treated as sufficient to reconstruct nondeterministic composition.
 - Retention of receipts and payloads follows [9] retention and legal-hold rules; usable-until may be shorter than retained-until.
 - `speech_act` and `evidence_status` of inputs that feed processing are preserved separately ([REQ-PR-16](01-requirements.md#req-pr-16)); a receipt never turns a question or reported claim into an independently verified outcome.
+- Receipts and lineage records that cite a governed reference bind to the object version or governed snapshot used at delivery time, not to whatever the source returns on a later read ([REQ-ME-36](01-requirements.md#req-me-36)).
+
+### 2.5 Event, run, and attempt lineage
+
+External always-on runtimes (inbox, timers, workers, session scheduling, outbox) stay outside the Brain ([§12.2](#122-external-always-on-runtime-integration)). Capture still needs stable identity so duplicate delivery and retries cannot inflate evidence.
+
+```
+   SOURCE EVENT          DELIVERIES (transport)       RUNS / ATTEMPTS (execution)
+   one logical signal    each ingest call             each try; crash -> new attempt
+        |                     |                              |
+        +---- canonical ----->+---- delivery records -------->+---- attempt records
+              evidence              (all kept)                     (all kept, linked)
+              event in [2]          link to canonical              parent_run_id /
+                                    evidence event                 prior attempt_id
+```
+
+| Record | Created when | Stored in | Links |
+|---|---|---|---|
+| Canonical evidence event | First accepted ingest for a `source_event_id` | [2] | All deliveries and attempts for that source event |
+| Delivery record | Each ingest call carrying the envelope | [2] | Canonical evidence event; envelope `received_at` |
+| Attempt record | Each execution attempt with a distinct `attempt_id` | [2] or working-memory audit in [5] | Canonical event; `run_id`; optional `parent_run_id`; prior attempt |
+
+[3] deduplicates on `source_event_id` plus source identity while preserving delivery and attempt history ([REQ-IN-17](01-requirements.md#req-in-17), [REQ-PR-05](01-requirements.md#req-pr-05)). Reflection and [4] MUST NOT treat retry observations as a second independent experience ([REQ-EV-16](01-requirements.md#req-ev-16), [REQ-SC-02](01-requirements.md#req-sc-02), [REQ-PR-16](01-requirements.md#req-pr-16)).
 
 ## 3. Logical architecture
 
@@ -278,11 +302,11 @@ Ten components. The write path runs left to right along the top; the read path r
 
 | # | Component | Responsibility | Primary interfaces | Key requirements |
 |---|---|---|---|---|
-| [1] | Source adapters | Connect systems of record and work surfaces; emit normalized evidence events carrying identity, time, source, and authorization context. Includes harness exporters, repository, ticket, document, and database connectors, the code-graph adapter, the memory import adapter, and the work-observation recorder | Write-once ingest API into [2] | [REQ-IN-01…16](01-requirements.md#req-in-01), [REQ-GOV-03](01-requirements.md#req-gov-03) |
-| [2] | Evidence and trajectory log | Immutable, append-only store of events and trajectories; the audit root for everything derived; holds integrity attestations for verified outcome records ([§10.1](#101-record-integrity-and-attestation)) and Authorized Evidence Attestations ([REQ-OUT-23](01-requirements.md#req-out-23)) | Write-once ingest; read by [3], [10], and by L2 evidence expansion | [REQ-IN-03](01-requirements.md#req-in-03), [REQ-IN-06](01-requirements.md#req-in-06), [REQ-PR-04](01-requirements.md#req-pr-04), [REQ-GOV-05](01-requirements.md#req-gov-05), [REQ-SEC-16](01-requirements.md#req-sec-16), [REQ-OUT-23](01-requirements.md#req-out-23) |
+| [1] | Source adapters | Connect systems of record and work surfaces; emit normalized evidence events carrying identity, time, source, and authorization context; validate and normalize runtime event envelopes from external orchestrators ([§2.5](#25-event-run-and-attempt-lineage)). Includes harness exporters, repository, ticket, document, and database connectors, the code-graph adapter, the memory import adapter, the work-observation recorder, and the runtime ingest adapter | Write-once ingest API into [2] | [REQ-IN-01…17](01-requirements.md#req-in-01), [REQ-GOV-03](01-requirements.md#req-gov-03) |
+| [2] | Evidence and trajectory log | Immutable, append-only store of events and trajectories; the audit root for everything derived; holds delivery and attempt lineage, integrity attestations for verified outcome records ([§10.1](#101-record-integrity-and-attestation)), Authorized Evidence Attestations ([REQ-OUT-23](01-requirements.md#req-out-23)), and governed references or governed copies ([REQ-ME-36](01-requirements.md#req-me-36)) | Write-once ingest; read by [3], [10], and by L2 evidence expansion | [REQ-IN-03](01-requirements.md#req-in-03), [REQ-IN-06](01-requirements.md#req-in-06), [REQ-IN-17](01-requirements.md#req-in-17), [REQ-PR-04](01-requirements.md#req-pr-04), [REQ-GOV-05](01-requirements.md#req-gov-05), [REQ-SEC-16](01-requirements.md#req-sec-16), [REQ-OUT-23](01-requirements.md#req-out-23), [REQ-ME-36](01-requirements.md#req-me-36) |
 | [3] | Experience processor | Boundary detection, reflection, extraction, `speech_act` and `evidence_status` classification, deduplication, contradiction detection, generalization of reconstructions; produces candidate units | Consumes [2]; emits candidates to [4]; calls approved LLM endpoints only ([REQ-SEC-08](01-requirements.md#req-sec-08)) | [REQ-PR-01…16](01-requirements.md#req-pr-01) |
 | [4] | Admission and promotion service | Validation, sensitivity handling, ownership, scope and policy gates; versioned admission; promotion and demotion workflows; Skill Candidate gating; signs admission decisions and verifies attestations before promotion | Consumes candidates; writes to [5]; owner review queue | [REQ-PR-10](01-requirements.md#req-pr-10), [REQ-ME-10](01-requirements.md#req-me-10), [REQ-ME-12](01-requirements.md#req-me-12), [REQ-SC-01…06](01-requirements.md#req-sc-01), [REQ-GOV-02…04](01-requirements.md#req-gov-02), [REQ-SEC-16](01-requirements.md#req-sec-16) |
-| [5] | Managed memory store | Canonical, itemized, versioned, linked memory units with lifecycle state; a separate working-memory area for temporary state, continuity checkpoints, and action journals ([§2.3](#23-working-memory-and-continuity)); attestation and verification status per high-impact unit version ([§10.1](#101-record-integrity-and-attestation)) | Versioned CRUD; change feed to [6]; rollback API | [REQ-ME-01…35](01-requirements.md#req-me-01), [REQ-SEC-16](01-requirements.md#req-sec-16) |
+| [5] | Managed memory store | Canonical, itemized, versioned, linked memory units with lifecycle state; a separate working-memory area for temporary state, continuity checkpoints, and action journals ([§2.3](#23-working-memory-and-continuity)); attestation and verification status per high-impact unit version ([§10.1](#101-record-integrity-and-attestation)); governed references with historical binding metadata ([REQ-ME-36](01-requirements.md#req-me-36)) | Versioned CRUD; change feed to [6]; rollback API | [REQ-ME-01…36](01-requirements.md#req-me-01), [REQ-SEC-16](01-requirements.md#req-sec-16) |
 | [6] | Retrieval projection layer | Derived indexes (vector, graph, full-text, relational) rebuilt from [5]; invalidated on any canonical change; repaired by the maintenance orchestrator ([§8.1](#81-memory-maintenance-orchestrator)) | Change feed from [5]; query API for [7] | [REQ-OUT-10](01-requirements.md#req-out-10), [§7](#7-canonical-memory-and-retrieval-projections) |
 | [7] | Retrieval and context composer | Objective and query resolution, deterministic filtering (including grounding eligibility, evidence accessibility, and integrity verification), ranking, budgeted selection, L0/L1 composition, Coverage Manifest with coverage basis, immutable Context Delivery Receipt with retained encrypted payload, attestation references, selection logging; transcript pitfall review mode | Retrieval API called by [8]; reads [6], [5], [2] | [REQ-OUT-01…23](01-requirements.md#req-out-01), [REQ-SEC-16](01-requirements.md#req-sec-16) |
 | [8] | Output adapters | Harness hook handlers, MCP server, APIs, UI, export; deliver context in-tool with receipt identity; collect outcome signals linked to the pre-turn receipt; trigger continuity checkpoints at session end, handoff, reset, and compaction, and update them during work; journal irreversible actions | `SessionStart` / `UserPromptSubmit` equivalents; MCP tools; REST or gRPC | [REQ-OUT-04…07](01-requirements.md#req-out-04), [REQ-OUT-16](01-requirements.md#req-out-16), [REQ-OUT-17](01-requirements.md#req-out-17), [REQ-OUT-19](01-requirements.md#req-out-19) |
@@ -674,6 +698,25 @@ Rules:
 - **Algorithm migration.** Before a digest or signature algorithm is retired, affected records are re-attested with the new algorithm and the earlier attestation stays linked. No retained record is left without a verifiable attestation.
 - **Integrity is not truth.** A valid attestation proves origin and that the record is unchanged. It does not make a claim grounding-eligible; that is still decided by [REQ-ME-16](01-requirements.md#req-me-16).
 
+### 10.2 Credential broker isolation
+
+Reusable secrets MUST NOT sit in the agent process, model context, or tool sandbox when an external **credential broker** can authorize the action ([REQ-SEC-20](01-requirements.md#req-sec-20)). The broker is not a Brain component; it is part of the integration contract ([§12.2](#122-external-always-on-runtime-integration)).
+
+```
+   AGENT (no long-lived secret)          CREDENTIAL BROKER              TARGET
+        |                                deterministic authZ             API / data
+        |  request scoped action  ----->  short-lived credential  ---->  one operation
+        |                                audit: decision, not secret
+        v
+   prompts, memory, logs, receipts  -->  secrets MUST NOT appear here
+```
+
+Rules:
+
+- Authorization runs before injection; the broker records allow or deny, target, operation, identity, and lifetime, not the secret value.
+- Injected credentials are task- or request-scoped and non-reusable across unrelated actions.
+- Environment variables that the agent or its tools can read count as exposure; they do not satisfy isolation.
+
 ## 11. Evaluation loop
 
 For every run the loop records: the Context Delivery Receipt (selected unit ids and versions, content digest, coverage, query form, filters, inclusion and omission reasons) ([REQ-OUT-19](01-requirements.md#req-out-19), [REQ-OUT-08](01-requirements.md#req-out-08), [REQ-EV-06](01-requirements.md#req-ev-06)); the consumer's model, harness, task class, and scope; outcome signals (helped, misled, ignored, corrected), implicit and explicit, linked to the pre-turn receipt.
@@ -815,6 +858,7 @@ Before implementing a new memory or retrieval capability, a pilot SHOULD run a s
 | Source adapters | Pull or receive evidence from systems of record and work surfaces | The only components that touch external systems; run under scoped identities ([REQ-SEC-10](01-requirements.md#req-sec-10)). |
 | Code-graph adapter | Ingest code graphs next to the code | Records repository, commit, and builder version on every entity and relation ([REQ-IN-15](01-requirements.md#req-in-15)); invalidates derived units when the code changes. |
 | Work-observation recorder | Observe real work on the workstation and emit evidence events | On-device redaction; visible recording with pause, stop, discard; evidence goes only to organization-controlled ingest. |
+| External always-on runtime | Send runtime event envelopes; receive governed context and continuity state | Contract in [§12.2](#122-external-always-on-runtime-integration); inbox, timers, workers, and outbox stay in the runtime. |
 | Memory import and export | Move memory in and out in portable structured formats | Import goes through a source adapter and produces candidates only. Export is filtered by the requester's permissions and written only to organization-controlled destinations. |
 | Output adapters for applications and automations | Deliver context to non-interactive consumers through APIs | Same retrieval service, filters, and logging. |
 | Transcript pitfall review | Return applicable lessons, pitfalls, contradictions, and policy conflicts for a full transcript | A request type on the same retrieval service, exposed as API, MCP tool, and harness hook at a task boundary. |
@@ -837,6 +881,37 @@ The dashboard ([REQ-NFR-11](01-requirements.md#req-nfr-11)) is a read-only view 
 | [G] Trust and learning | Grounding-ceiling coverage, per-request grounding decisions, ceiling breaches; resume and crash-resume failures, checkpoint age; candidates in shadow, promotion decisions and evidence, side-effect violations; failed verifications, quarantined records, compromise exposure, unverifiable history | [4], [5], [7] selection logs; [10] resume tests and promotion evidence records; [9] verification status and trust chain | [REQ-ME-16](01-requirements.md#req-me-16), [REQ-ME-31](01-requirements.md#req-me-31), [REQ-EV-13…19](01-requirements.md#req-ev-13), [REQ-SEC-16…19](01-requirements.md#req-sec-16) |
 
 Rules: every request authenticated and authorized server-side; each panel computed from what the viewer may see, with out-of-scope items absent or shown as unknown, never as a hidden zero; identifiers and aggregates only, with raw content only on a permitted L2 drill-down; actions open the matching workflow in [4] or [9] under the viewer's identity; queries read projections and precomputed aggregates, not live scans of [2] or [5].
+
+### 12.2 External always-on runtime integration
+
+An external **always-on runtime** may own durable event inboxes, timers, worker pools, session scheduling, retry policy, and outbox delivery. Those primitives are orchestration concerns, not Company Brain components. The Brain defines only how the runtime connects to capture and read paths.
+
+```
+   EXTERNAL RUNTIME                         COMPANY BRAIN (components [1]-[10])
+   owns: Inbox, Timers, workers,            owns: governed capture, event/attempt lineage,
+         session schedule, Outbox                  evidence semantics, admission, memory,
+                                                 retrieval, evaluation
+
+   +------------------+   runtime event     +------+    +------+
+   | queue / retry /  |   envelope (       | [1]  | -> | [2]  | immutable evidence,
+   | session state    |   REQ-IN-17)       |adapt.|    | log  | deliveries, attempts
+   +--------+---------+ ------------------>+------+    +---+--+
+            ^                                    |        |
+            |  governed context,                   v        v
+            |  continuity checkpoint,          [3][4][5] memory path
+            |  proposals (no direct [5] write)       |
+            +-------------------------------- [7][8] read path
+            |
+   credential broker (REQ-SEC-20) ---- agent tools, not in model context
+```
+
+| Direction | Contract | Brain side |
+|---|---|---|
+| Runtime → Brain | Normalized runtime event envelope on every ingest; optional batch close of trajectories | [1] validates envelope; [2] stores canonical event plus delivery and attempt lineage ([§2.5](#25-event-run-and-attempt-lineage)) |
+| Brain → Runtime | Governed context (L0/L1 with receipt id), continuity checkpoint and action journal for the active task, admission queue proposals | [7] and [8] on hooks or API; [4] for proposals; never a write credential to shared [5] for the executing agent |
+| Runtime ↔ target systems | Short-lived credentials via broker | Outside Brain; audited authorization only |
+
+The runtime MUST NOT treat "the agent learned it in session" as organizational memory. Lessons enter only through processing and admission ([REQ-PR-09](01-requirements.md#req-pr-09), [REQ-IN-06](01-requirements.md#req-in-06)).
 
 ## 13. Agentic flows catalog
 
@@ -1067,4 +1142,8 @@ A proposal or implementation that violates any of these is non-compliant regardl
 - [ ] No agentic flow writes shared memory directly ([§13](#13-agentic-flows-catalog)).
 - [ ] One logical memory with scopes is the target; isolated per-group stores are Phase 1 containment only ([§14.1](#141-topology-position-od-10), [OD-10](01-requirements.md#od-10)).
 - [ ] The management dashboard shows only what the viewer may see, as identifiers and aggregates, and commits nothing by itself ([REQ-NFR-11](01-requirements.md#req-nfr-11)).
+- [ ] Runtime ingest carries the full event envelope; duplicate delivery and retries preserve lineage and never count as independent corroboration ([REQ-IN-17](01-requirements.md#req-in-17), [AS-26](01-requirements.md#as-26)).
+- [ ] Source-backed objects default to governed references; governed copies are justified, historically bound, and never treated as authority by retention alone ([REQ-ME-36](01-requirements.md#req-me-36)).
+- [ ] Reusable secrets stay in an external broker; the agent process and model context never hold them ([REQ-SEC-20](01-requirements.md#req-sec-20)).
+- [ ] Inbox, timers, workers, and outbox are not implemented as Brain components; integration uses [§12.2](#122-external-always-on-runtime-integration) only.
 - [ ] Security baseline met in full ([01-requirements.md](01-requirements.md) [§7](01-requirements.md#7-security-and-compliance-baseline)).
