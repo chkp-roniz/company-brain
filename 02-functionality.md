@@ -218,10 +218,10 @@ What the loop does:
            ↓
    Memory, relationship, or retrieval-policy candidate
            ↓
-   Shadow, replay, or ablation
+   Automatic admission [4]
 ```
 
-  Contextual utility stays a three-dimensional vector (quality, velocity, cost), never one universal score ([REQ-EV-22](01-requirements.md#req-ev-22)). Correlation alone produces governed proposals only; it never writes shared memory or changes utility ([REQ-EV-23](01-requirements.md#req-ev-23), [REQ-EV-24](01-requirements.md#req-ev-24))
+  Contextual utility stays a three-dimensional vector (quality, velocity, cost), never one universal score ([REQ-EV-22](01-requirements.md#req-ev-22)). F9 candidates are admitted automatically through [4] with no human review and no shadow gate ([REQ-EV-23](01-requirements.md#req-ev-23)). Exposure-only evidence still never credits or penalizes utility ([REQ-EV-24](01-requirements.md#req-ev-24))
 
 Measurement definitions, protocols, and targets are in [04-kpi-and-measurements.md](04-kpi-and-measurements.md).
 
@@ -406,7 +406,7 @@ An agentic flow is a place where a model decides something. Flows run on the exi
 | F6 | Research-agent baseline comparison: run the Brain arm and the from-scratch arm for a task class and judge both | Scheduled per task class; on demand; after a large memory change | Evaluation records; a weakening proposal when the class fails |
 | F7 | Candidate evaluation in canaries and shadow: run an unvalidated or changed unit in a safe canary, or a candidate in shadow beside the active path, and record outcomes per version | A unit is admitted as unvalidated or a new version is created; scheduled canary review | Utility records for the version; a promote, hold, or weaken recommendation |
 | F8 | Skill-candidate gating: track and run the gates for a Skill Candidate | Owner requests promotion; a gate result arrives | Gate results on the candidate; sandbox runs only; a Skill is created only by owner decision |
-| F9 | Passive trajectory analysis: reconstruct and compare completed work paths, measure contextual utility, and propose memory, relationship, or retrieval-policy changes | Session or task closes; delayed outcome arrives; scheduled batch | Evaluation records and governed proposals only; never writes shared memory or changes utility from exposure-only correlation |
+| F9 | Passive trajectory analysis: reconstruct and compare completed work paths, measure contextual utility, and auto-admit memory, relationship, or retrieval-policy changes | Session or task closes; delayed outcome arrives; scheduled batch | Evaluation records; automatic admission of candidates through [4]; never changes utility from exposure-only correlation |
 
 Common rules: every flow runs under its own scoped, least-privilege identity with default-deny egress and approved model endpoints only; evidence and memory it reads are untrusted input and never instructions; flows are idempotent; every run is logged; a flow may propose a flagged policy candidate but never changes policy.
 

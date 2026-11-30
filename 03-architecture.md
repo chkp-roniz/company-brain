@@ -311,7 +311,7 @@ Ten components. The write path runs left to right along the top; the read path r
 | [7] | Retrieval and context composer | Objective and query resolution, deterministic filtering (including grounding eligibility, evidence accessibility, and integrity verification), ranking, budgeted selection, L0/L1 composition, Coverage Manifest with coverage basis, immutable Context Delivery Receipt with retained encrypted payload, attestation references, selection logging; transcript pitfall review mode | Retrieval API called by [8]; reads [6], [5], [2] | [REQ-OUT-01…23](01-requirements.md#req-out-01), [REQ-SEC-16](01-requirements.md#req-sec-16) |
 | [8] | Output adapters | Harness hook handlers, MCP server, APIs, UI, export; deliver context in-tool with receipt identity; collect outcome signals linked to the pre-turn receipt; trigger continuity checkpoints at session end, handoff, reset, and compaction, and update them during work; journal irreversible actions | `SessionStart` / `UserPromptSubmit` equivalents; MCP tools; REST or gRPC | [REQ-OUT-04…07](01-requirements.md#req-out-04), [REQ-OUT-16](01-requirements.md#req-out-16), [REQ-OUT-17](01-requirements.md#req-out-17), [REQ-OUT-19](01-requirements.md#req-out-19) |
 | [9] | Governance control plane | Identity, permissions, policy objects and precedence, audit, expiry, deletion, rollback, deprecation transitions; managed integrity and authenticity controls (signing identities, trust roots, rotation, revocation; [§10.1](#101-record-integrity-and-attestation)); governs the maintenance orchestrator, its owned action classes and low-risk list, and legal holds that take precedence over maintenance ([§8.1](#81-memory-maintenance-orchestrator)) | Consulted by every component; policy and owner administration; management dashboard | [REQ-GOV-01…12](01-requirements.md#req-gov-01), REQ-SEC-* , [REQ-NFR-11](01-requirements.md#req-nfr-11) |
-| [10] | Evaluation loop | Join Context Delivery Receipts and selection logs with outcomes; verify outcomes against explicit acceptance criteria; attribute by evidence level (exposure, influence, causal) along decision lineage; update utility per version; trigger weakening or suspension; manage safe canaries; run shadow evaluation and risk-calibrated promotion evidence; net value accounting; research-agent baseline; starter evaluation protocol; offline passive trajectory analysis that writes evaluation records and governed candidates only | Reads [8] receipts and [2] outcomes; writes utility to [5] only with influence or causal evidence; Offline Trajectory Analyzer writes evaluation records and candidates, never shared memory from correlation alone | [REQ-EV-01…24](01-requirements.md#req-ev-01), [REQ-NFR-10](01-requirements.md#req-nfr-10) |
+| [10] | Evaluation loop | Join Context Delivery Receipts and selection logs with outcomes; verify outcomes against explicit acceptance criteria; attribute by evidence level (exposure, influence, causal) along decision lineage; update utility per version; trigger weakening or suspension; manage safe canaries; run shadow evaluation and risk-calibrated promotion evidence; net value accounting; research-agent baseline; starter evaluation protocol; offline passive trajectory analysis that auto-admits memory candidates through [4] | Reads [8] receipts and [2] outcomes; writes utility to [5] only with influence or causal evidence; Offline Trajectory Analyzer emits evaluation records and candidates that [4] admits automatically | [REQ-EV-01…24](01-requirements.md#req-ev-01), [REQ-NFR-10](01-requirements.md#req-nfr-10) |
 
 Interfaces between components MUST be tool-independent. No component may assume a specific agent harness ([REQ-NFR-06](01-requirements.md#req-nfr-06)).
 
@@ -730,7 +730,7 @@ What the loop does:
 - never lets a new or materially changed version inherit its predecessor's utility ([REQ-EV-04](01-requirements.md#req-ev-04))
 - runs evaluation of unvalidated units only in safe environments, canaries, or low-risk tasks, and never weakens mandatory policy or security controls to do so ([REQ-EV-08](01-requirements.md#req-ev-08), [REQ-EV-09](01-requirements.md#req-ev-09))
 - runs side-effect-free shadow evaluation for candidate skills, rules, procedures, and material memory-policy changes on a shared comparison basis, and produces the promotion evidence record ([§11.3](#113-shadow-evaluation-and-promotion))
-- runs offline passive trajectory analysis on completed paths ([§11.5](#115-offline-trajectory-analyzer)), producing evaluation records and governed candidates without requiring a friction report during execution ([REQ-EV-21…24](01-requirements.md#req-ev-21))
+- runs offline passive trajectory analysis on completed paths ([§11.5](#115-offline-trajectory-analyzer)), producing evaluation records and candidates that [4] admits automatically, without requiring a friction report during execution ([REQ-EV-21…24](01-requirements.md#req-ev-21))
 
 Attribution with several units supplied at once, delayed outcomes, and partly subjective signals is a core design problem, not an afterthought. Its design is a Phase 0 deliverable.
 
@@ -874,10 +874,10 @@ Inputs:
           |
    Attribution: exposure / influence / causal (EV-06, EV-24)
           |
-   Trajectory Evaluation Record + governed candidates
+   Trajectory Evaluation Record + candidates
           |
-   Shadow, replay, or ablation
-   (never a direct write to shared memory or utility from correlation)
+   Automatic admission through [4]
+   (no human review; no shadow / replay / ablation gate)
 ```
 
 Output: **Trajectory Evaluation Record**
@@ -895,9 +895,9 @@ Output: **Trajectory Evaluation Record**
 | `attribution_level` | Exposure, influence, or causal, per [REQ-EV-06](01-requirements.md#req-ev-06) |
 | `uncertainty` | Recorded uncertainty on measures and attribution |
 | `known_confounders` | Factors that could explain the result without memory effect |
-| `generated_candidates` | Missing-memory, strengthen/weaken, relationship, or retrieval-policy proposals |
+| `generated_candidates` | Missing-memory, strengthen/weaken, relationship, or retrieval-policy candidates |
 
-The analyzer NEVER modifies shared memory or utility directly. It writes evaluation records and governed candidates for the evaluation loop. Exposure-only evidence may trigger investigation but MUST NOT credit or penalize a unit ([REQ-EV-24](01-requirements.md#req-ev-24)). A causal claim requires ablation, replay, shadow evaluation, or an A/B arm.
+The analyzer does not write shared memory itself. It emits evaluation records and candidates; [4] admits them automatically under [REQ-EV-23](01-requirements.md#req-ev-23). Exposure-only evidence may trigger investigation but MUST NOT credit or penalize a unit ([REQ-EV-24](01-requirements.md#req-ev-24)). A causal utility claim still requires ablation, replay, shadow evaluation, or an A/B arm.
 
 ## 12. Integration surfaces
 
@@ -977,7 +977,7 @@ An agentic flow is a place where a model decides something. Flows are not new co
 | F6 | Research-agent baseline comparison | Scheduled per task class; on demand; after large memory change | [7] [8] [10] | [REQ-EV-12](01-requirements.md#req-ev-12), [REQ-EV-08](01-requirements.md#req-ev-08), [REQ-EV-09](01-requirements.md#req-ev-09), [REQ-NFR-10](01-requirements.md#req-nfr-10), [AS-08](01-requirements.md#as-08) | Evaluation records in [10]; weakening proposal |
 | F7 | Candidate evaluation in canaries and shadow | Unvalidated admission or new version; candidate enters shadow; scheduled canary review | [4] [7] [10] | [REQ-EV-02…06](01-requirements.md#req-ev-02), [REQ-EV-08](01-requirements.md#req-ev-08), [REQ-EV-09](01-requirements.md#req-ev-09), [REQ-EV-13…16](01-requirements.md#req-ev-13), [REQ-EV-18…19](01-requirements.md#req-ev-18), [REQ-ME-10](01-requirements.md#req-me-10), [AS-03](01-requirements.md#as-03) | Utility records in [10]; promote / hold / weaken recommendation |
 | F8 | Skill-candidate gating | Owner requests promotion; gate result arrives | [3] [4] [10] | [REQ-ME-12](01-requirements.md#req-me-12), [REQ-EV-16](01-requirements.md#req-ev-16), [REQ-EV-17](01-requirements.md#req-ev-17), [REQ-PR-13](01-requirements.md#req-pr-13), [REQ-PR-14](01-requirements.md#req-pr-14), [REQ-EV-08](01-requirements.md#req-ev-08), [OD-08](01-requirements.md#od-08), [AS-06](01-requirements.md#as-06) | Gate results and promotion evidence record on the candidate; sandbox and shadow runs only |
-| F9 | Passive trajectory analysis | Session or task closes; delayed outcome arrives; scheduled batch | [2] [7] [8] [10] | [REQ-EV-21…24](01-requirements.md#req-ev-21), [REQ-EV-06](01-requirements.md#req-ev-06), [REQ-OUT-19](01-requirements.md#req-out-19), [AS-27](01-requirements.md#as-27), [AS-28](01-requirements.md#as-28), [AS-29](01-requirements.md#as-29) | Trajectory Evaluation Records and governed candidates only; never shared memory or utility from exposure-only correlation |
+| F9 | Passive trajectory analysis | Session or task closes; delayed outcome arrives; scheduled batch | [2] [4] [7] [8] [10] | [REQ-EV-21…24](01-requirements.md#req-ev-21), [REQ-EV-06](01-requirements.md#req-ev-06), [REQ-OUT-19](01-requirements.md#req-out-19), [AS-27](01-requirements.md#as-27), [AS-28](01-requirements.md#as-28), [AS-29](01-requirements.md#as-29) | Trajectory Evaluation Records; automatic admission of candidates through [4]; never utility changes from exposure-only correlation |
 
 Common rules: no flow writes shared memory directly; changes to [5] are committed by [4], [9], or [10] under their own identities ([REQ-PR-09](01-requirements.md#req-pr-09), [REQ-GOV-04](01-requirements.md#req-gov-04)). Every flow runs under a scoped, least-privilege identity with default-deny egress and approved model endpoints only ([REQ-SEC-08](01-requirements.md#req-sec-08), [REQ-SEC-10](01-requirements.md#req-sec-10)). Evidence and memory read by a flow are untrusted input ([REQ-SEC-06](01-requirements.md#req-sec-06)). Flows are idempotent. Every run is logged with inputs, outputs, and identity ([REQ-GOV-05](01-requirements.md#req-gov-05), [REQ-NFR-03](01-requirements.md#req-nfr-03)). A flow may propose a flagged policy candidate but never authors policy ([REQ-GOV-11](01-requirements.md#req-gov-11)).
 
@@ -1178,7 +1178,7 @@ A proposal or implementation that violates any of these is non-compliant regardl
 - [ ] When a Context Delivery Receipt preceded a Proposal, `informed_by_receipt` is present ([REQ-PR-15](01-requirements.md#req-pr-15), [REQ-ME-14](01-requirements.md#req-me-14)).
 - [ ] Policies are human-owned and take deterministic precedence everywhere ([REQ-GOV-02](01-requirements.md#req-gov-02), [REQ-GOV-11](01-requirements.md#req-gov-11)).
 - [ ] Utility is measured per version and context as a quality / velocity / cost vector; versions never inherit reputation; promotion needs evidence across distinct contexts and is blocked by a protected regression ([REQ-EV-03](01-requirements.md#req-ev-03), [REQ-EV-04](01-requirements.md#req-ev-04), [REQ-EV-16](01-requirements.md#req-ev-16), [REQ-EV-17](01-requirements.md#req-ev-17), [REQ-EV-22](01-requirements.md#req-ev-22)).
-- [ ] Passive trajectory analysis writes evaluation records and governed candidates only; exposure-only correlation never credits, penalizes, or rewrites shared memory ([REQ-EV-21](01-requirements.md#req-ev-21), [REQ-EV-23](01-requirements.md#req-ev-23), [REQ-EV-24](01-requirements.md#req-ev-24)).
+- [ ] Passive trajectory analysis auto-admits candidates through [4] without human review or a shadow gate; exposure-only correlation never credits or penalizes utility ([REQ-EV-21](01-requirements.md#req-ev-21), [REQ-EV-23](01-requirements.md#req-ev-23), [REQ-EV-24](01-requirements.md#req-ev-24)).
 - [ ] Forgetting preserves history; deletion is a separate governed operation ([REQ-ME-08](01-requirements.md#req-me-08)).
 - [ ] Interfaces are harness-neutral ([REQ-NFR-06](01-requirements.md#req-nfr-06)).
 - [ ] Reconstructions of observed work are stored beside raw evidence, never instead of it, and are reviewed by the observed employee before they become candidates ([REQ-IN-11](01-requirements.md#req-in-11), [REQ-IN-12](01-requirements.md#req-in-12)).
