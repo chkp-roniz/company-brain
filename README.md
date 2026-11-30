@@ -26,7 +26,7 @@ Suggested reading order: README → [01 §1–4](01-requirements.md#1-objective)
 ## Conventions
 
 - **MUST / MUST NOT / SHOULD / MAY** follow RFC 2119.
-- Requirement IDs are stable: `REQ-<AREA>-<nn>`. Acceptance scenarios: `AS-nn`. Open decisions: `OD-nn`. Agentic flows: `F1`–`F8`.
+- Requirement IDs are stable: `REQ-<AREA>-<nn>`. Acceptance scenarios: `AS-nn`. Open decisions: `OD-nn`. Agentic flows: `F1`–`F9`.
 - Component numbers `[1]`–`[10]` refer to the logical architecture in [03-architecture.md](03-architecture.md) [§3](03-architecture.md#3-logical-architecture).
 - Sections marked **Proposal** are recommended approaches or starting thresholds awaiting owner approval.
 - Diagrams are plain ASCII so they survive copy into any tracker, wiki, or email. Read them in a monospace font.
@@ -44,7 +44,7 @@ Suggested reading order: README → [01 §1–4](01-requirements.md#1-objective)
 | [7] | Retrieval and context composer | Deterministic filters, ranking, budgeted selection, L0/L1 composition, coverage manifest with coverage basis, immutable Context Delivery Receipt with retained encrypted payload, selection logging |
 | [8] | Output adapters | Harness hooks, MCP, APIs, UI; deliver in-tool with receipt identity; collect outcome signals linked to the pre-turn receipt |
 | [9] | Governance control plane | Identity, permissions, policy precedence, audit, expiry, deletion, rollback; managed integrity and authenticity controls that stay verifiable across key rotation, revocation, and compromise; governs which maintenance action classes may run automatically and who owns each; legal holds take precedence over maintenance |
-| [10] | Evaluation loop | Verify outcomes against explicit criteria, attribute them along decision lineage by evidence of influence, not mere exposure, join outcomes to Context Delivery Receipts, update utility per version, trigger weakening, run canaries and shadow evaluation, net value, baseline, starter evaluation |
+| [10] | Evaluation loop | Verify outcomes against explicit criteria, attribute them along decision lineage by evidence of influence, not mere exposure, join outcomes to Context Delivery Receipts, update utility per version as a quality / velocity / cost vector, trigger weakening, run canaries and shadow evaluation, net value, baseline, starter evaluation, and offline passive trajectory analysis that auto-admits memory candidates through [4] |
 
 ## The ten rules that never bend
 
@@ -55,7 +55,7 @@ Suggested reading order: README → [01 §1–4](01-requirements.md#1-objective)
 5. Projections are derived, invalidated with canonical memory, and inherit its grounding restrictions; never authoritative.
 6. Empty, filtered, or unavailable results mean unknown (with a reason code when disclosure allows); authority-requiring actions fail closed; every delivery leaves a permission-filtered receipt and coverage that travel with the answer.
 7. Policies are human-owned and take deterministic precedence everywhere.
-8. Utility is measured per version and context; versions never inherit reputation; promotion needs evidence across distinct contexts and is blocked by a protected regression.
+8. Utility is measured per version and context as quality, velocity, and cost; versions never inherit reputation; promotion needs evidence across distinct contexts and is blocked by a protected regression; exposure-only correlation never credits or penalizes utility.
 9. Forgetting preserves history; deletion is a separate governed operation.
 10. Interfaces are harness-neutral.
 

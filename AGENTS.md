@@ -9,7 +9,7 @@ Each document has one job and one type. Do not move content between roles.
 | Document | Type | Owns |
 |---|---|---|
 | `01-requirements.md` | Normative | Every requirement, acceptance scenario, open decision, and the glossary |
-| `02-functionality.md` | Descriptive | Behavior from the user's and agent's view; journeys; agentic flows F1–F8 |
+| `02-functionality.md` | Descriptive | Behavior from the user's and agent's view; journeys; agentic flows F1–F9 |
 | `03-architecture.md` | Normative where RFC 2119 words appear | Object model, components `[1]`–`[10]`, paths, lifecycle, phases, rationale, constraints checklist |
 | `04-kpi-and-measurements.md` | Normative for the catalog | KPI catalog, measurement protocols, phase gates, anti-metrics |
 | `05-source-map.md` | Informative | The only list of external sources and their traceability |
@@ -19,7 +19,7 @@ If a document is added or renamed, update the README table, the reading order, a
 
 ## Identifiers
 
-- Formats: `REQ-<AREA>-<nn>`, `AS-<nn>`, `OD-<nn>`, `SRC-<Cat><nn>`, flows `F1`–`F8`, components `[1]`–`[10]`. Areas are `OBJ IN PR ME EV OUT SC GOV SEC NFR`.
+- Formats: `REQ-<AREA>-<nn>`, `AS-<nn>`, `OD-<nn>`, `SRC-<Cat><nn>`, flows `F1`–`F9`, components `[1]`–`[10]`. Areas are `OBJ IN PR ME EV OUT SC GOV SEC NFR`.
 - IDs are stable. Never renumber, reuse, or delete one. To remove, keep the row and mark it retired with a reason.
 - A new ID takes the next free number in its area or category.
 - Every `REQ`, `AS`, and `OD` row carries an HTML anchor whose id is the lowercase ID, for example `<a id="req-out-17"></a>REQ-OUT-17`.

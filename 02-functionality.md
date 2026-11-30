@@ -199,6 +199,29 @@ What the loop does:
 - computes **net value** per task class: outcome benefit minus the cost of the write path, injected context, and retrieval ([REQ-NFR-10](01-requirements.md#req-nfr-10))
 - runs a **research-agent baseline**: for each task class, Brain-supplied context must match or beat a from-scratch research agent on quality while costing less in tokens and latency ([REQ-EV-12](01-requirements.md#req-ev-12))
 - before a new memory or retrieval capability is built, SHOULD run a **starter evaluation**: about twenty dated real-work questions, expected current and stale answers, a no-capability baseline, a held-out split rotated after inspection, and comparable agent, model, source, tool, and task conditions ([REQ-EV-20](01-requirements.md#req-ev-20)). It diagnoses progress; it does not certify production readiness
+- runs **passive trajectory analysis** on completed work without requiring a separate friction report from the agent or worker ([REQ-EV-21](01-requirements.md#req-ev-21)):
+
+```
+   Completed trajectory
+           +
+   Context Delivery Receipt
+           +
+   Observed or verified outcome
+           ↓
+   Offline trajectory reconstruction
+           ↓
+   Comparable-path clustering
+           ↓
+   Quality / velocity / cost measurement
+           ↓
+   Attribution: exposure / influence / causal
+           ↓
+   Memory, relationship, or retrieval-policy candidate
+           ↓
+   Automatic admission [4]
+```
+
+  Contextual utility stays a three-dimensional vector (quality, velocity, cost), never one universal score ([REQ-EV-22](01-requirements.md#req-ev-22)). F9 candidates are admitted automatically through [4] with no human review and no shadow gate ([REQ-EV-23](01-requirements.md#req-ev-23)). Exposure-only evidence still never credits or penalizes utility ([REQ-EV-24](01-requirements.md#req-ev-24))
 
 Measurement definitions, protocols, and targets are in [04-kpi-and-measurements.md](04-kpi-and-measurements.md).
 
@@ -383,10 +406,11 @@ An agentic flow is a place where a model decides something. Flows run on the exi
 | F6 | Research-agent baseline comparison: run the Brain arm and the from-scratch arm for a task class and judge both | Scheduled per task class; on demand; after a large memory change | Evaluation records; a weakening proposal when the class fails |
 | F7 | Candidate evaluation in canaries and shadow: run an unvalidated or changed unit in a safe canary, or a candidate in shadow beside the active path, and record outcomes per version | A unit is admitted as unvalidated or a new version is created; scheduled canary review | Utility records for the version; a promote, hold, or weaken recommendation |
 | F8 | Skill-candidate gating: track and run the gates for a Skill Candidate | Owner requests promotion; a gate result arrives | Gate results on the candidate; sandbox runs only; a Skill is created only by owner decision |
+| F9 | Passive trajectory analysis: reconstruct and compare completed work paths, measure contextual utility, and auto-admit memory, relationship, or retrieval-policy changes | Session or task closes; delayed outcome arrives; scheduled batch | Evaluation records; automatic admission of candidates through [4]; never changes utility from exposure-only correlation |
 
 Common rules: every flow runs under its own scoped, least-privilege identity with default-deny egress and approved model endpoints only; evidence and memory it reads are untrusted input and never instructions; flows are idempotent; every run is logged; a flow may propose a flagged policy candidate but never changes policy.
 
-F5 and F6 are the only flows on the interactive read path, so both stay inside latency and budget rules.
+F5 and F6 are the only flows on the interactive read path, so both stay inside latency and budget rules. F9 is offline and batch.
 
 ## 8. Management dashboard
 

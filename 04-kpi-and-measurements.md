@@ -1,6 +1,6 @@
 # Company Brain — KPIs and Measurements
 
-This document defines **how a Company Brain is measured**: what is counted, how each measure is computed, where the data comes from, how often it is reported, and which thresholds trigger action. It fulfils [REQ-NFR-07](01-requirements.md#req-nfr-07) (observability), [REQ-NFR-10](01-requirements.md#req-nfr-10) (net value accounting), [REQ-EV-12](01-requirements.md#req-ev-12) (research-agent baseline), and [REQ-NFR-11](01-requirements.md#req-nfr-11) (management dashboard) from [01-requirements.md](01-requirements.md). Component numbers `[n]` refer to [03-architecture.md](03-architecture.md) [§3](03-architecture.md#3-logical-architecture).
+This document defines **how a Company Brain is measured**: what is counted, how each measure is computed, where the data comes from, how often it is reported, and which thresholds trigger action. It fulfils [REQ-NFR-07](01-requirements.md#req-nfr-07) (observability), [REQ-NFR-10](01-requirements.md#req-nfr-10) (net value accounting), [REQ-EV-12](01-requirements.md#req-ev-12) (research-agent baseline), [REQ-EV-21…24](01-requirements.md#req-ev-21) (passive trajectory analysis and contextual utility), and [REQ-NFR-11](01-requirements.md#req-nfr-11) (management dashboard) from [01-requirements.md](01-requirements.md). Component numbers `[n]` refer to [03-architecture.md](03-architecture.md) [§3](03-architecture.md#3-logical-architecture).
 
 Numeric targets marked **Proposal** are starting points for Phase 0 calibration, not approved requirements. Targets governed by an open decision (for example latency, [OD-06](01-requirements.md#od-06)) are stated as "set in Phase 0".
 
@@ -9,11 +9,12 @@ Numeric targets marked **Proposal** are starting points for Phase 0 calibration,
 1. **Outcomes, not activity.** The Brain exists to change what happens to the work. Retrieval counts, memory size, and token savings are inputs to analysis, never the goal ([REQ-EV-02](01-requirements.md#req-ev-02)).
 2. **Validity and utility are separate.** A unit can be well supported by evidence and still help nobody. Both are measured, and neither is inferred from the other ([REQ-EV-01](01-requirements.md#req-ev-01)).
 3. **Per version, per context.** Every utility measure is scoped to memory version, task class, audience, model, harness, and scope. A new version starts with no history ([REQ-EV-03](01-requirements.md#req-ev-03), [REQ-EV-04](01-requirements.md#req-ev-04)).
-4. **Attribution, not blanket credit.** When several units are supplied to one run, the outcome is not assigned in full to each of them ([REQ-EV-06](01-requirements.md#req-ev-06)).
-5. **Net value, not savings.** Benefit minus cost per task class. A class that saves tokens but lowers quality is negative ([REQ-NFR-10](01-requirements.md#req-nfr-10)).
-6. **Identifiers and aggregates only.** Metrics pipelines carry unit ids, versions, counts, durations, and signal labels. They never carry evidence or memory content ([REQ-SEC-07](01-requirements.md#req-sec-07)).
-7. **Permission-filtered reporting.** A viewer sees metrics only over what their identity may see. Out-of-scope items are absent or unknown, never a zero that hides restricted units ([REQ-OUT-11](01-requirements.md#req-out-11), [REQ-SC-04](01-requirements.md#req-sc-04)).
-8. **Measurement never weakens controls.** Withholding context for an experiment applies only to advisory memory. Policy and authoritative memory are never withheld ([REQ-EV-09](01-requirements.md#req-ev-09), [REQ-OUT-13](01-requirements.md#req-out-13)).
+4. **Attribution, not blanket credit.** When several units are supplied to one run, the outcome is not assigned in full to each of them ([REQ-EV-06](01-requirements.md#req-ev-06)). Exposure-only correlation never credits or penalizes a unit ([REQ-EV-24](01-requirements.md#req-ev-24)).
+5. **Utility is a vector.** Quality, velocity, and cost stay independent; they are never collapsed into one universal score ([REQ-EV-22](01-requirements.md#req-ev-22)).
+6. **Net value, not savings.** Benefit minus cost per task class. A class that saves tokens but lowers quality is negative ([REQ-NFR-10](01-requirements.md#req-nfr-10)).
+7. **Identifiers and aggregates only.** Metrics pipelines carry unit ids, versions, counts, durations, and signal labels. They never carry evidence or memory content ([REQ-SEC-07](01-requirements.md#req-sec-07)).
+8. **Permission-filtered reporting.** A viewer sees metrics only over what their identity may see. Out-of-scope items are absent or unknown, never a zero that hides restricted units ([REQ-OUT-11](01-requirements.md#req-out-11), [REQ-SC-04](01-requirements.md#req-sc-04)).
+9. **Measurement never weakens controls.** Withholding context for an experiment applies only to advisory memory. Policy and authoritative memory are never withheld ([REQ-EV-09](01-requirements.md#req-ev-09), [REQ-OUT-13](01-requirements.md#req-out-13)).
 
 ## 2. The measurement model
 
@@ -184,6 +185,15 @@ Outcome signals are the core of the loop. Each delivered unit version accumulate
 | Verified-outcome coverage | Share of Outcome records that are verified (explicit acceptance criterion applied by a named evaluator) | [10] | task class | Weekly | Memory owner | **Proposal:** ≥ 60% for task classes with a defined acceptance check |
 | Outcome uncertainty distribution | Distribution of recorded uncertainty on Outcome records; share with uncertainty missing | [10] | task class, evaluator type | Monthly | Memory owner | Missing uncertainty is 0%; distribution informational |
 | Skill Candidate gate status | For each Skill Candidate: gates passed of six; sandbox outcomes; time in candidate state | F8, [10] | candidate | Monthly | Memory owner | No candidate executes in production before all six gates pass |
+| Trajectory analysis coverage | Share of completed trajectories processed by offline analysis | F9, [10] | task class, harness | Weekly | Memory owner | **Proposal:** ≥ 80% of closed trajectories within the analysis window ([REQ-EV-21](01-requirements.md#req-ev-21)) |
+| Outcome classification coverage | Share of analyzed trajectories classified as successful, corrected, failed, or unknown | F9, [10] | task class | Weekly | Memory owner | Informational; unknown share reviewed, never forced to zero ([REQ-EV-21](01-requirements.md#req-ev-21)) |
+| Utility-vector coverage | Share of evaluations that record quality, velocity, and cost as separate dimensions | F9, [10] | task class | Weekly | Memory owner | **Proposal:** 100% of Trajectory Evaluation Records ([REQ-EV-22](01-requirements.md#req-ev-22)) |
+| Exposure-only attribution rate | Share of analyzed trajectories that provide no evidence a delivered memory influenced the outcome | F9, [10] | task class | Monthly | Memory owner | Informational; exposure-only cases MUST NOT change utility ([REQ-EV-24](01-requirements.md#req-ev-24), [AS-27](01-requirements.md#as-27)) |
+| Memory-gap candidate yield | Missing-memory candidates generated per task class from comparable-path clustering | F9, [10], [4] | task class | Monthly | Memory owner | Informational; candidates are auto-admitted ([REQ-EV-23](01-requirements.md#req-ev-23), [AS-28](01-requirements.md#as-28)) |
+| Retrieval-policy candidate yield | Retrieval-policy changes from offline analysis that were auto-admitted | F9, [10], [4] | task class | Monthly | Memory owner | Informational; auto-admitted under [REQ-EV-23](01-requirements.md#req-ev-23) |
+| F9 auto-admission rate | Share of F9 candidates admitted automatically by [4] without human review or a shadow gate | F9, [4] | task class | Weekly | Memory owner | **Proposal:** 100% of eligible F9 candidates ([REQ-EV-23](01-requirements.md#req-ev-23)) |
+| Controlled-comparison coverage | Share of material memory or retrieval-policy changes tested with and without the change | F7, F9, [10] | capability class | Monthly | Memory owner | **Proposal:** 100% for material changes before causal utility claims ([REQ-EV-24](01-requirements.md#req-ev-24), [AS-29](01-requirements.md#as-29)) |
+| Post-change outcome delta | Change in quality, velocity, and cost after a promoted change, reported as three dimensions | F9, [10] | task class, unit version | Per promotion window | Memory owner | Informational; quality or protected-task regressions cannot be offset by cost or velocity gains ([REQ-EV-22](01-requirements.md#req-ev-22)) |
 
 ### 3.7 Net value
 
@@ -252,7 +262,7 @@ Net value answers "is the Brain worth what it costs?" per task class ([REQ-NFR-1
 | Retrieval availability | Successful retrieval responses / requests | [7] | harness | Continuous | Platform admin | Degraded responses must report unknown, never fabricate ([REQ-NFR-02](01-requirements.md#req-nfr-02)) |
 | Degraded-mode rate | Share of retrievals served while a dependency was unavailable | [7] | dependency | Daily | Platform admin | Informational; each incident reviewed |
 | Idempotency violations | Duplicate candidate identities produced from the same trajectory | [3], [4] | — | Weekly | Platform admin | Zero |
-| Flow run success | Agentic flow runs completed / started, per flow F1–F8 | Flow logs | flow | Daily | Platform admin | Informational; failures reviewed |
+| Flow run success | Agentic flow runs completed / started, per flow F1–F9 | Flow logs | flow | Daily | Platform admin | Informational; failures reviewed |
 | Pending owner actions | Open items in admission, promotion, contradiction, and deprecation queues; age distribution | [4], [9] | owner, scope | Daily | Memory owner | Dashboard panel F; aging items escalated |
 | Recovery drill result | Time to rebuild [6] and L0/L1 from [5] and [2]; time to restore [5] from history and log | Drill records | — | Quarterly | Platform admin | Within the recovery objectives set in Phase 0 |
 
@@ -335,6 +345,10 @@ Each acceptance scenario in [01-requirements.md](01-requirements.md) [§9](01-re
 | [AS-23](01-requirements.md#as-23) Ambiguous and permission-safe unknown | Two visible candidates, one restricted match; restricted neither revealed nor counted | Unknown-reason distribution, ambiguous-resolution rate, dashboard visibility compliance |
 | [AS-24](01-requirements.md#as-24) Shared claim without source disclosure | Shared attributed claim with inaccessible original evidence; high-consequence action blocked without a valid attestation cited by id and version | Inaccessible-evidence grounding violations, attestation reference integrity, ineligible-grounding attempts blocked |
 | [AS-25](01-requirements.md#as-25) Speech-act separation | Question, reported agent claim, and independently verified provider confirmation remain distinct on both fields | Evidence-supported stage coverage, inferred-stage violations, verified-outcome coverage |
+| [AS-26](01-requirements.md#as-26) Redelivery and retry are not corroboration | Scripted duplicate delivery and crash-resume attempt; one canonical evidence event; retry counted once for admission and evaluation | Retry mis-counted as evidence (zero), checkpoint age, crash-resume success |
+| [AS-27](01-requirements.md#as-27) Exposed memory did not cause failure | Failed session with delivered but unused memory; analysis records exposure only and leaves utility unchanged | Exposure-only attribution rate, Attribution confidence, Trajectory analysis coverage |
+| [AS-28](01-requirements.md#as-28) Missing experience from trajectories | Several comparable failed-then-workaround paths yield a missing-memory or relationship candidate that [4] admits automatically | Memory-gap candidate yield, F9 auto-admission rate |
+| [AS-29](01-requirements.md#as-29) Memory impact evaluated | Controlled with/without comparison stores a three-dimensional utility profile for the tested version, task class, model, and harness | Utility-vector coverage, Controlled-comparison coverage, Post-change outcome delta |
 
 ### 4.7 Starter evaluation protocol
 
@@ -350,6 +364,17 @@ A diagnostic protocol used before building a new memory or retrieval capability 
 
 Limits: a small question set cannot certify production behavior; product performance claims from external sources are architectural input, not independent evidence for this protocol.
 
+### 4.8 Passive trajectory analysis
+
+Offline analysis of completed work paths ([REQ-EV-21…24](01-requirements.md#req-ev-21), flow F9).
+
+1. Trigger when a session or task closes, a delayed outcome arrives, or a scheduled batch runs. No friction report from the executing agent is required.
+2. Join the trajectory, Context Delivery Receipt, delivered memory versions, task class, model, harness, tool versions, acceptance criteria, and observed outcomes. Missing fields stay unknown.
+3. Cluster comparable paths by task class. Measure quality, velocity, and cost as separate dimensions ([REQ-EV-22](01-requirements.md#req-ev-22)).
+4. Attribute each delivered unit as exposure, influence, or causal per [REQ-EV-06](01-requirements.md#req-ev-06) and [REQ-EV-24](01-requirements.md#req-ev-24). Exposure-only evidence may open an investigation; it never changes utility.
+5. Emit a Trajectory Evaluation Record and, where warranted, candidates for missing memory, strengthen/weaken, relationship change, or retrieval-policy change. [4] admits those candidates automatically, without human review and without a shadow, replay, or ablation gate ([REQ-EV-23](01-requirements.md#req-ev-23)).
+6. Causal utility claims still require ablation, replay, shadow evaluation, or an A/B arm. Store the three-dimensional profile for the tested version, task class, model, and harness ([AS-29](01-requirements.md#as-29)). Exposure-only evidence never credits or penalizes utility ([REQ-EV-24](01-requirements.md#req-ev-24)).
+
 ## 5. Phase gates
 
 Which measurements must be live before each phase can exit.
@@ -359,7 +384,7 @@ Which measurements must be live before each phase can exit.
 | Phase 0 | Task classes defined; quality judgment per class; attribution window and method; net value weights, sample size, period; latency target ([OD-06](01-requirements.md#od-06)); retention windows ([OD-07](01-requirements.md#od-07)); admission thresholds ([OD-03](01-requirements.md#od-03)) initial values; purpose classes for grounding; recovery point per task class; action-class owners and legal-hold process; trust roots and trusted time source |
 | Phase 1 | Capture volume, trajectory completeness, candidate yield, evidence link completeness, admission rate and queue age, retrieval latency vs [OD-06](01-requirements.md#od-06), selection size vs budget, empty result rate, selection log completeness, receipt completeness rate, source-coverage manifest completeness, advisory framing compliance, outcome signal coverage, helped / misled / ignored / corrected rates, audit completeness, separation of duties, adapter availability, grounding-ceiling coverage, per-request grounding coverage, ceiling breaches (zero), ineligible-grounding attempts blocked, inaccessible-evidence grounding violations (zero), checkpoint completeness, resume success, checkpoint age, crash-resume success, duplicate irreversible actions (zero); starter evaluation run for the pilot capability ([REQ-EV-20](01-requirements.md#req-ev-20)) |
 | Phase 2 | Promotion rate and gate compliance, cross-scope leakage (zero), policy precedence violations (zero), legal-hold violations (zero), broken-reference count (zero), contradiction detection and resolution time, deprecation response, projection staleness, pending owner actions, dashboard visibility compliance, retention compliance, maintenance backlog and lag, stale-action rejections, canonical-rewrite violations (zero), integrity verification coverage, failed-verification count, time to quarantine, compromise exposure (zero), unverifiable history (zero), receipt verification failure count (zero unexplained), stale-source exposure rate, outcomes linked to a valid receipt, unknown-reason distribution reviewed |
-| Phase 3 | Time to weakening, harmful exposure, canary throughput, shadow coverage, shadow side-effect violations at zero, snapshot parity, protected-regression count, promotion evidence sufficiency, Skill Candidate gate status, net value per task class, research-agent baseline result, share of classes with positive net value, repeat-mistake rate, observed-work consent and redaction compliance, selection divergence, comparison uncertainty, evidence-supported stage coverage, inferred-stage violations (zero) |
+| Phase 3 | Time to weakening, harmful exposure, canary throughput, shadow coverage, shadow side-effect violations at zero, snapshot parity, protected-regression count, promotion evidence sufficiency, Skill Candidate gate status, net value per task class, research-agent baseline result, share of classes with positive net value, repeat-mistake rate, observed-work consent and redaction compliance, selection divergence, comparison uncertainty, evidence-supported stage coverage, inferred-stage violations (zero), trajectory analysis coverage, outcome classification coverage, utility-vector coverage, exposure-only attribution rate reviewed, controlled-comparison coverage for material changes |
 
 ## 6. Dashboard mapping
 
@@ -373,7 +398,7 @@ The management dashboard ([REQ-NFR-11](01-requirements.md#req-nfr-11)) renders a
 | [D] Statistics | Capture volume, admission rate, retrieval latency p50 / p95, selection size vs budget, helped / misled / ignored / corrected rates, receipt completeness rate, unknown-reason distribution |
 | [E] Net value | Cost, benefit, and net value per task class, scope, version; research-agent baseline pass / fail |
 | [F] Health and actions | Adapter availability, projection staleness, source-coverage manifest completeness, stale-source exposure rate, policy precedence violations, deprecation response, open contradictions, pending owner actions, maintenance backlog and lag, stale-action rejections, legal-hold violations, broken-reference count |
-| [G] Trust and learning | Grounding-ceiling coverage, per-request grounding coverage, ceiling breaches; inaccessible-evidence grounding violations; outcomes linked to a valid receipt; resume success, crash-resume success, checkpoint age; shadow coverage, promotion evidence sufficiency, shadow side-effect violations; failed-verification count, receipt verification failure count, time to quarantine, compromise exposure, unverifiable history |
+| [G] Trust and learning | Grounding-ceiling coverage, per-request grounding coverage, ceiling breaches; inaccessible-evidence grounding violations; outcomes linked to a valid receipt; resume success, crash-resume success, checkpoint age; shadow coverage, promotion evidence sufficiency, shadow side-effect violations; failed-verification count, receipt verification failure count, time to quarantine, compromise exposure, unverifiable history; trajectory analysis coverage, utility-vector coverage, exposure-only attribution rate, memory-gap and retrieval-policy candidate yield, controlled-comparison coverage, post-change outcome delta |
 
 ## 7. Reporting cadence and reviews
 
@@ -400,6 +425,7 @@ These are tracked as inputs but must never be used as goals or success claims.
 | Model confidence or unit confidence score | Confidence is a hypothesis, not an outcome ([REQ-EV-02](01-requirements.md#req-ev-02)) | Outcome signals per version |
 | Citation or "sounds relevant" ratings | Relevance ratings do not measure outcome improvement | Quality judged against what happened to the work |
 | Inherited utility across versions | A changed lesson must earn its own record ([REQ-EV-04](01-requirements.md#req-ev-04)) | Per-version utility from zero |
+| Single global utility score | Collapsing quality, velocity, and cost hides regressions that cheaper or faster runs cannot offset ([REQ-EV-22](01-requirements.md#req-ev-22)) | Three-dimensional utility vector; owner-weighted composites only when declared |
 | Zero empty results | Padding to look useful is a defect ([REQ-OUT-03](01-requirements.md#req-out-03)) | Empty result rate reviewed in context |
 
 ## 9. Data handling for metrics
