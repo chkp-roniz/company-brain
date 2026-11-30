@@ -876,7 +876,7 @@ Inputs:
           |
    Trajectory Evaluation Record + governed candidates
           |
-   Shadow, replay, ablation, or admission / maintenance path
+   Shadow, replay, or ablation
    (never a direct write to shared memory or utility from correlation)
 ```
 
@@ -897,7 +897,7 @@ Output: **Trajectory Evaluation Record**
 | `known_confounders` | Factors that could explain the result without memory effect |
 | `generated_candidates` | Missing-memory, strengthen/weaken, relationship, or retrieval-policy proposals |
 
-The analyzer NEVER modifies shared memory or utility directly. It writes evaluation records and governed candidates for the evaluation, maintenance, and admission components. Exposure-only evidence may trigger investigation but MUST NOT credit or penalize a unit ([REQ-EV-24](01-requirements.md#req-ev-24)). A causal claim requires ablation, replay, shadow evaluation, or an A/B arm.
+The analyzer NEVER modifies shared memory or utility directly. It writes evaluation records and governed candidates for the evaluation loop. Exposure-only evidence may trigger investigation but MUST NOT credit or penalize a unit ([REQ-EV-24](01-requirements.md#req-ev-24)). A causal claim requires ablation, replay, shadow evaluation, or an A/B arm.
 
 ## 12. Integration surfaces
 

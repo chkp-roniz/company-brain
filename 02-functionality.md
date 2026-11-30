@@ -218,7 +218,7 @@ What the loop does:
            ↓
    Memory, relationship, or retrieval-policy candidate
            ↓
-   Shadow, replay, ablation, or admission
+   Shadow, replay, or ablation
 ```
 
   Contextual utility stays a three-dimensional vector (quality, velocity, cost), never one universal score ([REQ-EV-22](01-requirements.md#req-ev-22)). Correlation alone produces governed proposals only; it never writes shared memory or changes utility ([REQ-EV-23](01-requirements.md#req-ev-23), [REQ-EV-24](01-requirements.md#req-ev-24))

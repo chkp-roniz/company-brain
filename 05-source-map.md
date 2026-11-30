@@ -173,7 +173,7 @@ Reverse index: requirement area → sources that shaped it.
 | [AS-25](01-requirements.md#as-25) | Speech-act separation | I16, I17; split into `speech_act` and `evidence_status` by this design |
 | [AS-26](01-requirements.md#as-26) | Redelivery and retry are not corroboration | I19 (inbox, dedup, runs); lineage rules, promotion exclusion, and action-journal tie-in are design additions |
 | [AS-27](01-requirements.md#as-27) | Exposed memory did not cause failure | I20 (trajectory eval); exposure-only non-penalty rule is a design addition |
-| [AS-28](01-requirements.md#as-28) | Missing experience from trajectories | I20; candidate-only path through admission is a design addition |
+| [AS-28](01-requirements.md#as-28) | Missing experience from trajectories | I20; candidate-only path through shadow, replay, or ablation is a design addition |
 | [AS-29](01-requirements.md#as-29) | Memory impact evaluated | I20 (ablation, cost/latency); three-dimensional utility profile is a design addition |
 | [OD-02](01-requirements.md#od-02) | Minimum experience-unit schema | A03 |
 | [OD-03](01-requirements.md#od-03) | Admission thresholds | A17 |
@@ -254,7 +254,7 @@ These items come from the design work itself, not from a cited resource. They ar
 | [REQ-ME-36](01-requirements.md#req-me-36), governed reference vs governed copy and receipt historical binding | I19 supports pointer-over-copy; full reference attributes, copy justification cases, and binding to receipts are ours |
 | [REQ-SEC-20](01-requirements.md#req-sec-20), credential broker isolation ([03](03-architecture.md) [§10.2](03-architecture.md#102-credential-broker-isolation)) | I19 supports proxy injection; deterministic pre-auth, env-var insufficiency, and audit-without-secret are ours |
 | [03](03-architecture.md) [§12.2](03-architecture.md#122-external-always-on-runtime-integration) external always-on runtime integration contract | I19 describes runtime primitives; Brain-side contract, component boundary, and prohibition on treating session learning as memory are ours |
-| Trajectory Evaluation Record schema, comparable-path clustering rules, and the candidate-only write path for F9 ([REQ-EV-21…24](01-requirements.md#req-ev-21), [AS-27…29](01-requirements.md#as-27); [03](03-architecture.md) [§11.5](03-architecture.md#115-offline-trajectory-analyzer)) | I20 supports production traces, ablation, and cost/latency measurement; the record fields, non-inference of missing fields, three-dimensional non-compensation rule, and ban on correlation-only memory writes are ours |
+| Trajectory Evaluation Record schema, comparable-path clustering rules, and the candidate-only write path for F9 ([REQ-EV-21…24](01-requirements.md#req-ev-21), [AS-27…29](01-requirements.md#as-27); [03](03-architecture.md) [§11.5](03-architecture.md#115-offline-trajectory-analyzer)) | I20 supports production traces, ablation, and cost/latency measurement; the record fields, non-inference of missing fields, three-dimensional non-compensation rule, and ban on correlation-only memory writes (with validation only via shadow, replay, or ablation) are ours |
 
 ## 6. Coverage notes and limits
 
@@ -263,7 +263,7 @@ These items come from the design work itself, not from a cited resource. They ar
 - **Foundational papers (F01–F04)** were reviewed at abstract and metadata level. Recheck exact claims against the full text before academic publication.
 - **Product pages, repositories, and practitioner posts** are architectural inputs, not independent proof of vendor performance claims. In particular, Team0 public documentation and API contracts (I16–I18) informed receipt, coverage, unknown-reason, evidence-access, speech-act, and starter-evaluation requirements; they were not independently verified as production behavior or performance evidence.
 - **SRC-I19** is first-party product guidance on always-on agent runtimes. It informed event identity, reference-first retention, and credential-proxy patterns only where the article describes them. It does not justify treating agent session learning as organizational memory, and it does not define Brain admission, verified outcomes, governance, or historical-reconstruction contracts.
-- **SRC-I20** is a public production-evaluation write-up. It informed offline trajectory analysis, multi-dimensional cost/latency/quality measurement, ablation, and post-change monitoring. It does not define Company Brain admission, attribution levels, or the rule that correlation alone never writes shared memory; those contracts are ours.
+- **SRC-I20** is a public production-evaluation write-up. It informed offline trajectory analysis, multi-dimensional cost/latency/quality measurement, ablation, and post-change monitoring. It does not define attribution levels, or the rule that correlation alone never writes shared memory and must pass shadow, replay, or ablation first; those contracts are ours.
 - **Reviewed but excluded:** other repositories and tools were explored but did not lead to an accepted requirement, so they are not listed.
 - **Working documents** (drafts, task trackers, prior versions) are destinations of this work, not evidence, and are not listed.
 
